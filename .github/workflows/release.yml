@@ -1,0 +1,27 @@
+# files/{태그}/ 에 설치 파일·SHA256SUMS·NOTES.md 를 넣고 push 하면 그 태그의 Release 를 만든다.
+# 이미 있는 태그는 건드리지 않는다 (공개한 파일을 바꾸지 않음). 해시가 맞지 않으면 실패한다.
+name: release
+on:
+  push:
+    branches: [main]
+    paths: ["files/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish new folders as releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for dir in files/*/; do
+            tag=$(basename "$dir")
+            if gh release view "$tag" >/dev/null 2>&1; then echo "있음: $tag"; continue; fi
+            (cd "$dir" && sha256sum -c SHA256SUMS)
+            gh release create "$tag" --target "$GITHUB_SHA" --title "포토맵 PC ${tag}" --notes-file "$dir/NOTES.md" --latest "$dir"/*.exe "$dir/SHA256SUMS"
+            echo "만듦: $tag"
+          done
